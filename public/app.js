@@ -754,7 +754,9 @@ async function pgQuick(el) {
         <label class="chk"><input type="checkbox" class="use" checked> Usar esta conta</label>
         <a class="uname" href="https://www.instagram.com/${esc(a.username)}/" target="_blank" rel="noopener">@${esc(a.username || a.ig_user_id)}</a>
         <div class="muted small cnt">0 Reel(s) escolhido(s)</div>
-        <label class="chk"><input type="checkbox" class="rep"> Permitir repetir Reel</label>
+        <label class="chk"><input type="checkbox" class="same-time-rep"> Repetir cada Reel no mesmo horário</label>
+        <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="2" max="10" step="1" value="3"></label>
+        <label class="chk"><input type="checkbox" class="rep"> Repetir ao longo do período</label>
         <label class="chk">A cada <input type="number" class="ev" min="0.1" step="0.5" value="1"> h</label>
         <button class="btn ghost sm clr">Limpar escolha</button>
       </div>
@@ -853,7 +855,7 @@ async function pgQuick(el) {
       const key = `${accId}:${row.dataset.v}`;
       if (!d && !t) manual.delete(key); else manual.set(key, { d, t });
       refreshTimes(card);
-    } else if (e.target.classList.contains('rep') || e.target.classList.contains('ev')) refreshTimes(card);
+    } else if (e.target.classList.contains('rep') || e.target.classList.contains('ev') || e.target.classList.contains('same-time-rep') || e.target.classList.contains('rep-count')) refreshTimes(card);
   });
   $('#accList', el).addEventListener('click', (e) => {
     if (!e.target.classList.contains('tauto')) return;
@@ -957,7 +959,9 @@ async function pgQuick(el) {
       const videoIds = getSel(accId);
       if (!videoIds.length) continue;
       const repeat = $('.rep', c).checked;
-      const entry = { accountId: accId, videoIds, repeat, everyH: Number($('.ev', c).value) || 1 };
+      const sameTimeRepeat = $('.same-time-rep', c).checked;
+      const repeatCount = Math.max(2, Math.min(10, Number($('.rep-count', c).value) || 3));
+      const entry = { accountId: accId, videoIds, repeat, everyH: Number($('.ev', c).value) || 1, sameTimeRepeat, repeatCount };
       if (!repeat) {
         const plan = planFor(c);
         const missing = plan.findIndex((p) => !p.date || !p.time);
@@ -971,8 +975,8 @@ async function pgQuick(el) {
     if (past && !confirm(`${past} Reel(s) estão com horário no passado e serão publicados assim que o painel processar. Continuar?`)) return;
     const period = $('#qPeriod', el).value;
     const days = period === 't' ? 1 : Number(period);
-    const total = entries.reduce((n, x) => n + x.videoIds.length, 0);
-    if (!confirm(`Agendar ${total} Reel(s) em ${entries.length} conta(s)?`)) return;
+    const total = entries.reduce((n, x) => n + x.videoIds.length * (x.sameTimeRepeat ? x.repeatCount : 1), 0);
+    if (!confirm(`Agendar ${total} publicação(ões) em ${entries.length} conta(s)?`)) return;
     const footer = $('#qFooter', el).value;
     try { localStorage.setItem('rs_footer', footer); } catch {}
     const btn = $('#qGo', el);
