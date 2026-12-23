@@ -844,6 +844,7 @@ app.post('/api/quick', (req, res) => {
       if (!acc || !vids.length) continue;
       // Horários definidos um a um no painel (campo "Horário de cada Reel")
       if (!entry.repeat && Array.isArray(entry.times) && entry.times.length === vids.length) {
+        const copies = entry.sameTimeRepeat ? Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3))) : 1;
         vids.forEach((v, i) => {
           const when = new Date(entry.times[i]);
           if (Number.isNaN(when.getTime())) throw new Error(`Horário inválido em @${acc.username}, Reel ${i + 1}.`);
@@ -852,11 +853,13 @@ app.post('/api/quick', (req, res) => {
             if (b.captionMode === 'bank') caption = pick();
             else if (b.captionMode === 'none') caption = '';
             else caption = v.caption || '';
-            if (footer) caption = [caption, footer].filter(Boolean).join('\n\n');
+            if (footer) caption = [caption, footer].filter(Boolean).join('\\n\\n');
           }
-          items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when.toISOString() });
+          for (let copy = 0; copy < copies; copy++) {
+            items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when.toISOString() });
+          }
         });
-        summary.push({ account: acc.username, scheduled: vids.length });
+        summary.push({ account: acc.username, scheduled: vids.length * copies });
         continue;
       }
       const step = Math.max(5, Math.round((Number(entry.everyH) > 0 ? Number(entry.everyH) : 1) * 60));
