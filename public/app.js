@@ -99,7 +99,6 @@ async function renderAuth(mode = 'login') {
 const NAV_MAIN = [
   ['visao-geral', '▦', 'Visão geral'],
   ['contas', '◎', 'Contas do Instagram'],
-  ['preparar', '☑', 'Preparar contas'],
   ['engajamento', '↗', 'Engajamento'],
   ['biblioteca', '▣', 'Biblioteca de vídeos'],
   ['agendamentos', '◷', 'Agendamentos'],
@@ -134,7 +133,6 @@ function renderShell() {
 const PAGES = {
   'visao-geral': pgOverview,
   contas: pgAccounts,
-  preparar: pgPrepare,
   engajamento: pgEngagement,
   biblioteca: pgLibrary,
   agendamentos: pgAgendamentos,
