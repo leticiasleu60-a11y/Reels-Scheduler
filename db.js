@@ -30,6 +30,13 @@ export const db = {
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ','now')`;
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS google_connections (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    refresh_token_enc TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    connected_at TEXT NOT NULL DEFAULT (${NOW})
+  );
+
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL UNIQUE,
