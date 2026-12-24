@@ -861,7 +861,7 @@ app.post('/api/quick', (req, res) => {
                 if (b.captionMode === 'bank') caption = pick();
                 else if (b.captionMode === 'none') caption = '';
                 else caption = v.caption || '';
-                if (footer) caption = [caption, footer].filter(Boolean).join('\\n\\n');
+                if (footer) caption = [caption, footer].filter(Boolean).join('\n\n');
               }
               items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when });
               scheduled++;
