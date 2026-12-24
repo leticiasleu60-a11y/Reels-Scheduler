@@ -2,11 +2,15 @@ import { DatabaseSync } from 'node:sqlite'; // SQLite embutido no Node (22.13+):
 import fs from 'node:fs';
 import path from 'node:path';
 
-fs.mkdirSync('data', { recursive: true });
-export const UPLOAD_DIR = path.resolve('uploads');
+const DATA_DIR = path.resolve('data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// O volume persistente do Railway está montado em /app/data.
+// Banco, vídeos, capas e miniaturas devem ficar dentro dele.
+export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const raw = new DatabaseSync(path.resolve('data', 'app.db'));
+const raw = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
 raw.exec('PRAGMA journal_mode = WAL');
 raw.exec('PRAGMA foreign_keys = ON');
 
