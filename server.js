@@ -863,8 +863,11 @@ app.post('/api/quick', (req, res) => {
                 else caption = v.caption || '';
                 if (footer) caption = [caption, footer].filter(Boolean).join('\n\n');
               }
-              items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when });
-              scheduled++;
+              const copies = Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3)));
+              for (let copy = 0; copy < copies; copy++) {
+                items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when });
+                scheduled++;
+              }
             });
           }
         }
