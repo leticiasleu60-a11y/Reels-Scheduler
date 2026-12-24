@@ -754,7 +754,8 @@ async function pgQuick(el) {
         <div class="muted small cnt">0 Reel(s) escolhido(s)</div>
         <label class="chk"><input type="checkbox" class="same-time-rep"> Repetir cada Reel no mesmo horário</label>
         <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="2" max="10" step="1" value="3"></label>
-        <label class="chk"><input type="checkbox" class="rep"> Repetir ao longo do período</label>
+        <label class="chk"><input type="checkbox" class="rep"> Repetir ao longo do período (um Reel por horário)</label>
+        <label class="chk"><input type="checkbox" class="repeat-all-together"> Repetir todos os Reels juntos em cada horário</label>
         <label class="chk">A cada <input type="number" class="ev" min="0.1" step="0.5" value="1"> h</label>
         <button class="btn ghost sm clr">Limpar escolha</button>
       </div>
@@ -853,7 +854,7 @@ async function pgQuick(el) {
       const key = `${accId}:${row.dataset.v}`;
       if (!d && !t) manual.delete(key); else manual.set(key, { d, t });
       refreshTimes(card);
-    } else if (e.target.classList.contains('rep') || e.target.classList.contains('ev') || e.target.classList.contains('same-time-rep') || e.target.classList.contains('rep-count')) refreshTimes(card);
+    } else if (e.target.classList.contains('rep') || e.target.classList.contains('repeat-all-together') || e.target.classList.contains('ev') || e.target.classList.contains('same-time-rep') || e.target.classList.contains('rep-count')) refreshTimes(card);
   });
   $('#accList', el).addEventListener('click', (e) => {
     if (!e.target.classList.contains('tauto')) return;
@@ -997,11 +998,13 @@ async function pgQuick(el) {
       const accId = Number(c.dataset.acc);
       const videoIds = getSel(accId);
       if (!videoIds.length) continue;
+      const repeatAllTogether = $('.repeat-all-together', c).checked;
       const repeat = $('.rep', c).checked;
       const sameTimeRepeat = $('.same-time-rep', c).checked;
+      if (repeatAllTogether && repeat) return toast(`@${c.dataset.name}: escolha apenas um tipo de repetição.`, true);
       const repeatCount = Math.max(2, Math.min(10, Number($('.rep-count', c).value) || 3));
-      const entry = { accountId: accId, videoIds, repeat, everyH: Number($('.ev', c).value) || 1, sameTimeRepeat, repeatCount };
-      if (!repeat) {
+      const entry = { accountId: accId, videoIds, repeat, repeatAllTogether, everyH: Number($('.ev', c).value) || 1, sameTimeRepeat, repeatCount };
+      if (!repeat && !repeatAllTogether) {
         const plan = planFor(c);
         const missing = plan.findIndex((p) => !p.date || !p.time);
         if (missing >= 0) return toast(`@${c.dataset.name}: o Reel ${missing + 1} está sem horário. Defina data e hora.`, true);
