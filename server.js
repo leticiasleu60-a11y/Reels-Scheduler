@@ -845,6 +845,32 @@ app.post('/api/quick', (req, res) => {
       const acc = getAccount.get(Number(entry.accountId), req.user.id);
       const vids = (entry.videoIds || []).map((id) => getVideo.get(Number(id), req.user.id)).filter(Boolean);
       if (!acc || !vids.length) continue;
+      // Repetir o conjunto inteiro de Reels no mesmo horário em cada intervalo.
+      if (entry.repeatAllTogether) {
+        const step = Math.max(5, Math.round((Number(entry.everyH) > 0 ? Number(entry.everyH) : 1) * 60));
+        const taken = new Set(occupied.all(acc.id, new Date(nowMs).toISOString()).map((r) => Math.floor(new Date(r.scheduled_at).getTime() / 60000)));
+        let scheduled = 0;
+        for (let d = 0; d < days; d++) {
+          for (let mi = firstMin; mi <= lastMin; mi += step) {
+            const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + d, Math.floor(mi / 60), mi % 60) + tz * 60000;
+            if (ms < nowMs || taken.has(Math.floor(ms / 60000))) continue;
+            const when = new Date(ms).toISOString();
+            vids.forEach((v) => {
+              let caption = '';
+              if (kind === 'REELS') {
+                if (b.captionMode === 'bank') caption = pick();
+                else if (b.captionMode === 'none') caption = '';
+                else caption = v.caption || '';
+                if (footer) caption = [caption, footer].filter(Boolean).join('\\n\\n');
+              }
+              items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when });
+              scheduled++;
+            });
+          }
+        }
+        summary.push({ account: acc.username, scheduled });
+        continue;
+      }
       // Horários definidos um a um no painel (campo "Horário de cada Reel")
       if (!entry.repeat && Array.isArray(entry.times) && entry.times.length === vids.length) {
         const copies = entry.sameTimeRepeat ? Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3))) : 1;
