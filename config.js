@@ -13,6 +13,10 @@ export const cfg = {
   allowSignup: process.env.ALLOW_SIGNUP === 'true',
   sessionDays: 14,
 
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  googleRedirectUri: process.env.GOOGLE_REDIRECT_URI || '',
+
   metaAppId: process.env.META_APP_ID || '',
   metaAppSecret: process.env.META_APP_SECRET || '',
   // Login do Facebook para Empresas: ID da Configuração (em vez de lista de permissões).
