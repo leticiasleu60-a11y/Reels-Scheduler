@@ -863,19 +863,54 @@ async function pgQuick(el) {
   });
   ['qPeriod', 'qDate', 'qFirst', 'qLast'].forEach((id) => $('#' + id, el).addEventListener('change', refreshAllTimes));
 
-  /* clique esquerdo = agendar; direito = pastas */
-  el.addEventListener('click', (e) => {
+  /* botão esquerdo: clique ou arraste para selecionar vários Reels; direito: pastas */
+  let scheduleDrag = null;
+  let suppressScheduleClick = false;
+  const setScheduleSelection = (grid, key, id, on) => {
+    const list = [...getSel(key)];
+    const i = list.indexOf(id);
+    if (on && i < 0) list.push(id);
+    if (!on && i >= 0) list.splice(i, 1);
+    sel.set(key, list);
+    paintGrid(grid, key);
+    updateCounts();
+  };
+  el.addEventListener('mousedown', (e) => {
+    const t = e.target.closest('.th');
+    if (e.button !== 0 || !t || e.target.closest('button,a,input')) return;
+    const grid = t.closest('.gridbox');
+    const key = grid.dataset.key === 'shared' ? 'shared' : Number(grid.dataset.key);
+    const id = Number(t.dataset.v);
+    const on = !getSel(key).includes(id);
+    scheduleDrag = { key, on, moved: false, card: grid.closest('.acc') };
+    suppressScheduleClick = true;
+    e.preventDefault();
+    setScheduleSelection(grid, key, id, on);
+  });
+  el.addEventListener('mouseover', (e) => {
+    if (!scheduleDrag) return;
     const t = e.target.closest('.th');
     if (!t) return;
     const grid = t.closest('.gridbox');
     const key = grid.dataset.key === 'shared' ? 'shared' : Number(grid.dataset.key);
+    if (key !== scheduleDrag.key) return;
     const id = Number(t.dataset.v);
-    const list = [...getSel(key)];
-    const i = list.indexOf(id);
-    if (i >= 0) list.splice(i, 1); else list.push(id);
-    sel.set(key, list);
-    paintGrid(grid, key);
-    updateCounts();
+    if (getSel(key).includes(id) === scheduleDrag.on) return;
+    scheduleDrag.moved = true;
+    setScheduleSelection(grid, key, id, scheduleDrag.on);
+  });
+  el.addEventListener('click', (e) => {
+    const t = e.target.closest('.th');
+    if (!t) return;
+    if (suppressScheduleClick) {
+      suppressScheduleClick = false;
+      return;
+    }
+    // Mantém a seleção por teclado/acessibilidade, sem mouse.
+    const grid = t.closest('.gridbox');
+    const key = grid.dataset.key === 'shared' ? 'shared' : Number(grid.dataset.key);
+    const id = Number(t.dataset.v);
+    setScheduleSelection(grid, key, id, !getSel(key).includes(id));
     if (key !== 'shared') refreshTimes(grid.closest('.acc'));
   });
   let dragVal = null;
@@ -898,7 +933,13 @@ async function pgQuick(el) {
     const t = e.target.closest('.th');
     if (t) { setF(t, dragVal); updateCounts(); }
   });
-  window.addEventListener('mouseup', () => { dragVal = null; });
+  window.addEventListener('mouseup', () => {
+    dragVal = null;
+    if (scheduleDrag?.card) refreshTimes(scheduleDrag.card);
+    scheduleDrag = null;
+    // Libera a supressão do clique depois que o evento click do navegador for disparado.
+    setTimeout(() => { suppressScheduleClick = false; }, 0);
+  });
 
   $('#accList', el).addEventListener('click', (e) => {
     if (!e.target.classList.contains('clr')) return;
