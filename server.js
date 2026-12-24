@@ -9,6 +9,7 @@ import { authRouter, requireAuth, requireAuthPage } from './auth.js';
 import { startWorker, runNow } from './worker.js';
 import { encrypt, decrypt, randomToken } from './util.js';
 import * as meta from './meta.js';
+import { googleRouter, googleApiRouter } from './google-drive.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -22,6 +23,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.resolve('public')));
 
 app.use('/api/auth', authRouter);
+app.use('/auth/google', googleRouter);
+app.use('/api/google-drive', requireAuth, googleApiRouter);
 
 /* ---------- Conexão OAuth com a Meta (navegação de página, fora de /api) ---------- */
 const oauthStates = new Map();
