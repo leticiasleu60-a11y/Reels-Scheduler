@@ -827,8 +827,9 @@ async function pgQuick(el) {
     const ids = getSel(accId);
     if (!ids.length) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
-    if ($('.rep', card).checked) {
-      box.innerHTML = '<strong>Horário de cada Reel</strong><p class="muted small">Com “Permitir repetir Reel” os horários são gerados automaticamente em todo o período, repetindo a lista na ordem.</p>';
+    if ($('.rep', card).checked || $('.repeat-all-together', card).checked) {
+      const together = $('.repeat-all-together', card).checked;
+      box.innerHTML = '<strong>Horários automáticos</strong><p class="muted small">' + (together ? 'Todos os Reels selecionados serão publicados juntos em cada horário, repetindo a cada intervalo até o último horário.' : 'Um Reel por horário; a lista selecionada será repetida na ordem durante o período.') + '</p>';
       return;
     }
     const plan = planFor(card);
@@ -1017,7 +1018,16 @@ async function pgQuick(el) {
     if (past && !confirm(`${past} Reel(s) estão com horário no passado e serão publicados assim que o painel processar. Continuar?`)) return;
     const period = $('#qPeriod', el).value;
     const days = period === 't' ? 1 : Number(period);
-    const total = entries.reduce((n, x) => n + x.videoIds.length * (x.sameTimeRepeat ? x.repeatCount : 1), 0);
+    const [fh, fm] = ($('#qFirst', el).value || '07:00').split(':').map(Number);
+    const [lh, lm] = ($('#qLast', el).value || '21:00').split(':').map(Number);
+    const total = entries.reduce((n, x) => {
+      if (x.repeatAllTogether) {
+        const step = Math.max(5, Math.round((Number(x.everyH) > 0 ? Number(x.everyH) : 1) * 60));
+        const slots = Math.floor((lh * 60 + lm - (fh * 60 + fm)) / step) + 1;
+        return n + x.videoIds.length * Math.max(0, slots) * days;
+      }
+      return n + x.videoIds.length * (x.sameTimeRepeat ? x.repeatCount : 1);
+    }, 0);
     if (!confirm(`Agendar ${total} publicação(ões) em ${entries.length} conta(s)?`)) return;
     const footer = $('#qFooter', el).value;
     try { localStorage.setItem('rs_footer', footer); } catch {}
