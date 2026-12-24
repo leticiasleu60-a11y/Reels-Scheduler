@@ -15,6 +15,10 @@ const dueStmt = db.prepare(`
 const invalidateAccount = db.prepare(`UPDATE accounts SET status = 'invalid' WHERE id = ?`);
 
 let busy = false;
+// Intervalo global entre publicações para evitar rajadas de chamadas à Meta.
+let nextPublishAt = 0;
+const PUBLISH_GAP_MS = 2 * 60_000;
+const RATE_LIMIT_COOLDOWN_MS = 60 * 60_000;
 const plusMinutes = (min) => new Date(Date.now() + min * 60_000).toISOString();
 
 function fatal(message) {
@@ -100,15 +104,21 @@ async function publishOne(post) {
     console.log(`[worker] #${post.id} publicado (${mediaId})`);
   } catch (err) {
     const tokenDead = err.code === 190;
+    const rateLimited = Number(err.code) === 4;
     if (tokenDead) invalidateAccount.run(post.account_id);
 
-    const final = err.fatal || tokenDead || attempts >= cfg.maxAttempts;
+    // Code 4 indica limite de solicitações da Meta: não insistir em sequência.
+    if (rateLimited) nextPublishAt = Date.now() + RATE_LIMIT_COOLDOWN_MS;
+    const final = !rateLimited && (err.fatal || tokenDead || attempts >= cfg.maxAttempts);
     updatePost(post.id, {
       status: final ? 'error' : 'scheduled',
-      scheduled_at: final ? post.scheduled_at : plusMinutes(cfg.retryDelayMin),
-      error: tokenDead ? `Token da conta expirou ou foi revogado. Reconecte a conta. (${err.message})` : err.message,
+      attempts: rateLimited ? post.attempts : attempts,
+      scheduled_at: final ? post.scheduled_at : plusMinutes(rateLimited ? 60 : cfg.retryDelayMin),
+      error: tokenDead ? `Token da conta expirou ou foi revogado. Reconecte a conta. (${err.message})`
+        : rateLimited ? `Limite de solicitações da Meta (code 4); fila pausada por 1 hora. (${err.message})`
+        : err.message,
     });
-    console.error(`[worker] #${post.id} falhou (${attempts}/${cfg.maxAttempts}): ${err.message}`);
+    console.error(`[worker] #${post.id} falhou (${rateLimited ? 'pausa de 1h' : `${attempts}/${cfg.maxAttempts}`}): ${err.message}`);
   }
 }
 
@@ -117,9 +127,13 @@ export async function runNow() {
   busy = true;
   try {
     for (;;) {
+      // No máximo um Reel por vez, com 2 minutos entre o fim de uma tentativa e a próxima.
+      if (Date.now() < nextPublishAt) break;
       const due = dueStmt.get(new Date().toISOString());
       if (!due) break;
       await publishOne(due);
+      // Se a Meta sinalizar code 4, publishOne já define uma pausa maior de 1 hora.
+      if (Date.now() >= nextPublishAt) nextPublishAt = Date.now() + PUBLISH_GAP_MS;
     }
   } finally {
     busy = false;
