@@ -755,7 +755,7 @@ async function pgQuick(el) {
         <label class="chk"><input type="checkbox" class="same-time-rep"> Repetir cada Reel no mesmo horário</label>
         <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="2" max="10" step="1" value="3"></label>
         <label class="chk"><input type="checkbox" class="rep"> Repetir ao longo do período (um Reel por horário)</label>
-        <label class="chk"><input type="checkbox" class="repeat-all-together"> Repetir todos os Reels juntos em cada horário</label>
+        <label class="chk"><input type="checkbox" class="repeat-all-together"> Repetir a quantidade de publicações em cada horário</label>
         <label class="chk">A cada <input type="number" class="ev" min="0.1" step="0.5" value="1"> h</label>
         <button class="btn ghost sm clr">Limpar escolha</button>
       </div>
@@ -1024,7 +1024,7 @@ async function pgQuick(el) {
       if (x.repeatAllTogether) {
         const step = Math.max(5, Math.round((Number(x.everyH) > 0 ? Number(x.everyH) : 1) * 60));
         const slots = Math.floor((lh * 60 + lm - (fh * 60 + fm)) / step) + 1;
-        return n + x.videoIds.length * Math.max(0, slots) * days;
+        return n + x.videoIds.length * Math.max(0, slots) * days * x.repeatCount;
       }
       return n + x.videoIds.length * (x.sameTimeRepeat ? x.repeatCount : 1);
     }, 0);
