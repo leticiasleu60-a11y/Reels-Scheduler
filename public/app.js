@@ -209,7 +209,7 @@ async function pgAccounts(el, qs) {
         <div class="card stack">
           <div class="acct">
             ${a.picture_url ? `<img class="avatar" src="${esc(a.picture_url)}" alt="" referrerpolicy="no-referrer">` : '<div class="avatar">◎</div>'}
-            <div><b>@${esc(a.username || a.ig_user_id)}</b><div class="muted">${esc(a.name)}</div></div>
+            <div>${a.username ? `<a class="ig-handle" href="https://www.instagram.com/${encodeURIComponent(a.username)}/" target="_blank" rel="noopener noreferrer" title="Abrir perfil no Instagram"><b>@${esc(a.username)}</b></a>` : `<b>@${esc(a.ig_user_id)}</b>`}<div class="muted">${esc(a.name)}</div></div>
           </div>
           <div><span class="badge ${a.status === 'active' ? 'b-ok' : 'b-bad'}">${a.status === 'active' ? 'Conectada' : 'Reconectar'}</span></div>
           <div class="muted">${a.token_expires_at ? 'Token até ' + fmt(a.token_expires_at) : 'Token manual (sem data de validade informada)'}</div>
