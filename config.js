@@ -39,5 +39,8 @@ export const cfg = {
   metaCallsPerHour: Number(process.env.META_CALLS_PER_HOUR || 150),
   quotaCacheMin: Number(process.env.QUOTA_CACHE_MIN || 30),
   // Quantas contas publicam ao mesmo tempo (cada conta publica uma por vez).
+  // Menos chamadas por Reel: espera antes da 1ª consulta do processamento e não busca o link do post.
+  firstPollMs: Number(process.env.FIRST_POLL_MS || 20000),
+  fetchPermalink: process.env.FETCH_PERMALINK === 'true',
   publishConcurrency: Number(process.env.PUBLISH_CONCURRENCY || 3),
 };
