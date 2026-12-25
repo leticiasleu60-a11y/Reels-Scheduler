@@ -886,7 +886,7 @@ app.post('/api/quick', (req, res) => {
       if (entry.repeat && entry.sameTimeRepeat) {
         const step = Math.max(5, Math.round((Number(entry.everyH) > 0 ? Number(entry.everyH) : 1) * 60));
         const copies = Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3)));
-        const gapMs = 2 * 60_000;
+        const offsetsMin = [0, 2, 5];
         const taken = new Set(occupied.all(acc.id, new Date(nowMs).toISOString()).map((r) => Math.floor(new Date(r.scheduled_at).getTime() / 60000)));
         let scheduled = 0;
         let slotIndex = 0;
@@ -894,7 +894,7 @@ app.post('/api/quick', (req, res) => {
           for (let mi = firstMin; mi <= lastMin; mi += step) {
             const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + d, Math.floor(mi / 60), mi % 60) + tz * 60000;
             if (ms < nowMs) continue;
-            const minutes = Array.from({ length: copies }, (_, copy) => Math.floor((ms + copy * gapMs) / 60000));
+            const minutes = Array.from({ length: copies }, (_, copy) => Math.floor((ms + (offsetsMin[copy] ?? copy * 2) * 60_000) / 60000));
             if (minutes.some((minute) => taken.has(minute))) continue;
             const v = vids[slotIndex % vids.length];
             let caption = '';
@@ -905,7 +905,7 @@ app.post('/api/quick', (req, res) => {
               if (footer) caption = [caption, footer].filter(Boolean).join('\n\n');
             }
             for (let copy = 0; copy < copies; copy++) {
-              const scheduledAt = new Date(ms + copy * gapMs).toISOString();
+              const scheduledAt = new Date(ms + (offsetsMin[copy] ?? copy * 2) * 60_000).toISOString();
               items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt });
               taken.add(minutes[copy]);
               scheduled++;
