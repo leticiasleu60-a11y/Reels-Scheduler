@@ -833,7 +833,7 @@ async function pgQuick(el) {
       const description = together
         ? 'Todos os Reels selecionados serão publicados juntos em cada horário.'
         : groupedCycle
-          ? 'Um Reel por horário, seguindo a ordem da seleção. Cada Reel será publicado 3 vezes, com intervalo de 2 minutos entre as publicações; no próximo horário passa para o Reel seguinte e depois recomeça a lista.'
+          ? `Um Reel por horário, seguindo a ordem da seleção. Cada Reel será publicado ${Math.max(2, Math.min(10, Number($('.rep-count', card).value) || 3))} vezes, com intervalo de 2 minutos entre as publicações; no próximo horário passa para o Reel seguinte e depois recomeça a lista.`
           : 'Um Reel por horário; a lista selecionada será repetida na ordem durante o período.';
       box.innerHTML = '<strong>Horários automáticos</strong><p class="muted small">' + description + '</p>';
       return;
