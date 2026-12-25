@@ -929,9 +929,10 @@ app.post('/api/quick', (req, res) => {
             else caption = v.caption || '';
             if (footer) caption = [caption, footer].filter(Boolean).join('\\n\\n');
           }
-          const gapMs = 2 * 60_000;
+          const offsetsMin = [0, 2, 5];
           for (let copy = 0; copy < copies; copy++) {
-            items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: new Date(when.getTime() + copy * gapMs).toISOString() });
+            const offsetMin = offsetsMin[copy] ?? copy * 2;
+            items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: new Date(when.getTime() + offsetMin * 60_000).toISOString() });
           }
         });
         summary.push({ account: acc.username, scheduled: vids.length * copies });
