@@ -15,8 +15,9 @@ const dueStmt = db.prepare(`
 const invalidateAccount = db.prepare(`UPDATE accounts SET status = 'invalid' WHERE id = ?`);
 
 let busy = false;
-// Publica em paralelo entre contas diferentes; a mesma conta permanece serializada.
-const MAX_CONCURRENT_ACCOUNTS = 3;
+// Publica uma conta por vez para reduzir picos de solicitações à Meta.
+const MAX_CONCURRENT_ACCOUNTS = 1;
+const PUBLISH_GAP_MS = 60_000;
 let nextPublishAt = 0;
 const RATE_LIMIT_COOLDOWN_MS = 60 * 60_000;
 const plusMinutes = (min) => new Date(Date.now() + min * 60_000).toISOString();
@@ -146,7 +147,11 @@ export async function runNow() {
       }
       if (!batch.length) break;
 
-      await Promise.all(batch.map((post) => publishOne(post)));
+      await publishOne(batch[0]);
+      // Espaça as contas para reduzir rajadas de chamadas à API.
+      if (Date.now() >= nextPublishAt && dueStmt.get(new Date().toISOString())) {
+        await new Promise((resolve) => setTimeout(resolve, PUBLISH_GAP_MS));
+      }
       // Se uma publicação receber code 4, publishOne define a pausa global de 1 hora.
     }
   } finally {
