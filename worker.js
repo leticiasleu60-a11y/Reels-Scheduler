@@ -83,6 +83,7 @@ async function publishOne(post) {
     }
 
     let containerId = post.container_id;
+    let reusedContainer = false;
 
     // Reaproveita o container de uma tentativa anterior (evita publicação duplicada).
     if (containerId) {
@@ -92,6 +93,7 @@ async function publishOne(post) {
         return;
       }
       if (!s || s.status_code === 'ERROR' || s.status_code === 'EXPIRED') containerId = null;
+      else reusedContainer = true;
     }
 
     if (!containerId) {
@@ -106,9 +108,9 @@ async function publishOne(post) {
       updatePost(post.id, { container_id: containerId });
     }
 
-    await meta.waitReady(acc, containerId);
+    await meta.waitReady(acc, containerId, { initialWaitMs: reusedContainer ? 0 : Number(cfg.firstPollMs ?? 20000) });
     const mediaId = await meta.publish(acc, containerId);
-    const link = await meta.permalink(acc, mediaId);
+    const link = cfg.fetchPermalink ? await meta.permalink(acc, mediaId) : null;
 
     updatePost(post.id, { status: 'published', media_id: mediaId, permalink: link, error: null });
     const qc = quotaCache.get(post.account_id);
@@ -161,7 +163,7 @@ export async function runNow() {
         if (running.size) { await Promise.race(running); continue; }
         break;
       }
-      if (!meta.hasBudget(8)) {
+      if (!meta.hasBudget(5)) {
         if (Date.now() - lastBudgetLog > 300_000) {
           lastBudgetLog = Date.now();
           console.log(`[worker] aguardando orçamento de chamadas da Meta (${meta.callsInLastHour()}/${meta.callBudget()} na última hora); os Reels saem conforme o orçamento libera.`);
