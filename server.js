@@ -456,6 +456,13 @@ app.delete('/api/videos/:id', (req, res) => {
 });
 
 /* Agendamentos */
+app.delete('/api/posts/scheduled', (req, res) => {
+  const result = db.prepare(
+    `DELETE FROM posts WHERE user_id = ? AND status = 'scheduled'`
+  ).run(req.user.id);
+  res.json({ deleted: Number(result.changes || 0) });
+});
+
 app.get('/api/posts', (req, res) => {
   res.json(
     db
