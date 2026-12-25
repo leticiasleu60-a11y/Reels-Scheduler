@@ -15,8 +15,8 @@ const dueStmt = db.prepare(`
 const invalidateAccount = db.prepare(`UPDATE accounts SET status = 'invalid' WHERE id = ?`);
 
 let busy = false;
-// Publica em paralelo entre contas diferentes; a mesma conta permanece serializada.
-const MAX_CONCURRENT_ACCOUNTS = 3;
+// Processa uma publicação por vez e aplica uma pausa global entre publicações.
+const PUBLISH_GAP_MS = 20_000;
 let nextPublishAt = 0;
 const RATE_LIMIT_COOLDOWN_MS = 60 * 60_000;
 const plusMinutes = (min) => new Date(Date.now() + min * 60_000).toISOString();
@@ -133,21 +133,14 @@ export async function runNow() {
       const due = dueStmt.all(new Date().toISOString());
       if (!due.length) break;
 
-      // Seleciona até 3 contas distintas. Assim, um vídeo lento não bloqueia as demais
-      // contas; dentro de cada conta, as publicações continuam uma por vez e respeitam
-      // os horários agendados (ex.: 08:45, 08:47, 08:49).
-      const batch = [];
-      const accountsInBatch = new Set();
-      for (const post of due) {
-        if (accountsInBatch.has(post.account_id)) continue;
-        accountsInBatch.add(post.account_id);
-        batch.push(post);
-        if (batch.length >= MAX_CONCURRENT_ACCOUNTS) break;
-      }
-      if (!batch.length) break;
+      // Processa somente uma publicação por vez. A ordenação mantém a fila por
+      // horário agendado; a pausa global reduz picos de chamadas à API da Meta.
+      const post = due[0];
+      await publishOne(post);
 
-      await Promise.all(batch.map((post) => publishOne(post)));
-      // Se uma publicação receber code 4, publishOne define a pausa global de 1 hora.
+      // Code 4 já define uma pausa de 1 hora em publishOne. Caso contrário,
+      // aguarda 20 segundos antes de iniciar a próxima publicação, inclusive de outra conta.
+      if (nextPublishAt <= Date.now()) nextPublishAt = Date.now() + PUBLISH_GAP_MS;
     }
   } finally {
     busy = false;
