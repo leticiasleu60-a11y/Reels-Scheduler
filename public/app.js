@@ -752,7 +752,7 @@ async function pgQuick(el) {
         <label class="chk"><input type="checkbox" class="use" checked> Usar esta conta</label>
         <a class="uname" href="https://www.instagram.com/${esc(a.username)}/" target="_blank" rel="noopener">@${esc(a.username || a.ig_user_id)}</a>
         <div class="muted small cnt">0 Reel(s) escolhido(s)</div>
-        <label class="chk"><input type="checkbox" class="same-time-rep" checked> Repetir cada Reel no mesmo horário</label>
+        <label class="chk"><input type="checkbox" class="same-time-rep"> Repetir cada Reel no mesmo horário</label>
         <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="2" max="10" step="1" value="3"></label>
         <label class="chk"><input type="checkbox" class="rep" checked> Repetir ao longo do período (um Reel por horário)</label>
         <label class="chk"><input type="checkbox" class="repeat-all-together"> Repetir a quantidade de publicações em cada horário</label>
