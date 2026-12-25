@@ -10,7 +10,8 @@ function trimLog() {
   while (callLog.length && callLog[0] < cut) callLog.shift();
 }
 export function callsInLastHour() { trimLog(); return callLog.length; }
-export function hasBudget(n) { return callsInLastHour() + n <= cfg.metaCallsPerHour; }
+export const callBudget = () => Number(cfg.metaCallsPerHour) || 150;
+export function hasBudget(n) { return callsInLastHour() + n <= callBudget(); }
 
 async function graph(method, pathname, params = {}, token) {
   callLog.push(Date.now());
