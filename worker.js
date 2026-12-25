@@ -45,7 +45,7 @@ async function tunnelReachable() {
 const quotaCache = new Map();
 async function quotaCached(acc, key) {
   const c = quotaCache.get(key);
-  if (c && Date.now() - c.at < cfg.quotaCacheMin * 60_000) return c.q;
+  if (c && Date.now() - c.at < (Number(cfg.quotaCacheMin) || 30) * 60_000) return c.q;
   const q = await meta.quota(acc);
   quotaCache.set(key, { at: Date.now(), q: q ? { ...q } : null });
   return q;
@@ -151,7 +151,7 @@ export async function runNow() {
   try {
     for (;;) {
       if (Date.now() < pausedUntil) break;
-      if (running.size >= cfg.publishConcurrency) { await Promise.race(running); continue; }
+      if (running.size >= (Number(cfg.publishConcurrency) || 3)) { await Promise.race(running); continue; }
 
       // próximo Reel vencido cuja conta não está publicando agora (uma por vez em cada conta)
       const due = dueStmt
@@ -164,7 +164,7 @@ export async function runNow() {
       if (!meta.hasBudget(8)) {
         if (Date.now() - lastBudgetLog > 300_000) {
           lastBudgetLog = Date.now();
-          console.log(`[worker] aguardando orçamento de chamadas da Meta (${meta.callsInLastHour()}/${cfg.metaCallsPerHour} na última hora); os Reels saem conforme o orçamento libera.`);
+          console.log(`[worker] aguardando orçamento de chamadas da Meta (${meta.callsInLastHour()}/${meta.callBudget()} na última hora); os Reels saem conforme o orçamento libera.`);
         }
         if (running.size) { await Promise.race(running); continue; }
         break;
