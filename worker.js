@@ -10,14 +10,14 @@ const dueStmt = db.prepare(`
   JOIN accounts a ON a.id = p.account_id
   WHERE p.status = 'scheduled' AND p.scheduled_at <= ?
   ORDER BY p.scheduled_at ASC, p.id ASC
-  LIMIT 1
+  LIMIT 1000
 `);
 const invalidateAccount = db.prepare(`UPDATE accounts SET status = 'invalid' WHERE id = ?`);
 
 let busy = false;
-// Intervalo global entre publicações para evitar rajadas de chamadas à Meta.
+// Publica em paralelo entre contas diferentes; a mesma conta permanece serializada.
+const MAX_CONCURRENT_ACCOUNTS = 3;
 let nextPublishAt = 0;
-const PUBLISH_GAP_MS = 2 * 60_000;
 const RATE_LIMIT_COOLDOWN_MS = 60 * 60_000;
 const plusMinutes = (min) => new Date(Date.now() + min * 60_000).toISOString();
 
@@ -127,13 +127,27 @@ export async function runNow() {
   busy = true;
   try {
     for (;;) {
-      // No máximo um Reel por vez, com 2 minutos entre o fim de uma tentativa e a próxima.
+      // Uma limitação explícita da Meta pausa a fila inteira pelo período definido abaixo.
       if (Date.now() < nextPublishAt) break;
-      const due = dueStmt.get(new Date().toISOString());
-      if (!due) break;
-      await publishOne(due);
-      // Se a Meta sinalizar code 4, publishOne já define uma pausa maior de 1 hora.
-      if (Date.now() >= nextPublishAt) nextPublishAt = Date.now() + PUBLISH_GAP_MS;
+
+      const due = dueStmt.all(new Date().toISOString());
+      if (!due.length) break;
+
+      // Seleciona até 3 contas distintas. Assim, um vídeo lento não bloqueia as demais
+      // contas; dentro de cada conta, as publicações continuam uma por vez e respeitam
+      // os horários agendados (ex.: 08:45, 08:47, 08:49).
+      const batch = [];
+      const accountsInBatch = new Set();
+      for (const post of due) {
+        if (accountsInBatch.has(post.account_id)) continue;
+        accountsInBatch.add(post.account_id);
+        batch.push(post);
+        if (batch.length >= MAX_CONCURRENT_ACCOUNTS) break;
+      }
+      if (!batch.length) break;
+
+      await Promise.all(batch.map((post) => publishOne(post)));
+      // Se uma publicação receber code 4, publishOne define a pausa global de 1 hora.
     }
   } finally {
     busy = false;
