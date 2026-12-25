@@ -67,9 +67,11 @@ export async function createContainer(acc, { kind, videoUrl, caption, shareToFee
 export const containerStatus = (acc, id) =>
   graph('GET', id, { fields: 'status_code,status' }, acc.token);
 
-export async function waitReady(acc, containerId) {
+export async function waitReady(acc, containerId, { initialWaitMs = 0 } = {}) {
   const started = Date.now();
   let polls = 0;
+  // Reels costumam levar 15-60 s para processar: esperar antes da 1ª consulta economiza chamadas.
+  if (initialWaitMs > 0) await new Promise((r) => setTimeout(r, initialWaitMs));
   for (;;) {
     const s = await containerStatus(acc, containerId);
     if (s.status_code === 'FINISHED' || s.status_code === 'PUBLISHED') return;
@@ -81,7 +83,7 @@ export async function waitReady(acc, containerId) {
     }
     // espera crescente (poucas consultas por vídeo): 5s, 8s, 11s... até 20s
     polls += 1;
-    await new Promise((r) => setTimeout(r, Math.min(20000, cfg.containerPollMs + (polls - 1) * 3000)));
+    await new Promise((r) => setTimeout(r, Math.min(15000, (Number(cfg.containerPollMs) || 5000) + 3000 + (polls - 1) * 2000)));
   }
 }
 
