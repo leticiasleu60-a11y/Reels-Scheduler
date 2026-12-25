@@ -874,6 +874,41 @@ app.post('/api/quick', (req, res) => {
         summary.push({ account: acc.username, scheduled });
         continue;
       }
+      // Revezamento: em cada intervalo, publica um Reel da lista (em ciclo),
+      // repetindo-o no mesmo horário com 2 minutos entre cada publicação.
+      if (entry.repeat && entry.sameTimeRepeat) {
+        const step = Math.max(5, Math.round((Number(entry.everyH) > 0 ? Number(entry.everyH) : 1) * 60));
+        const copies = Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3)));
+        const gapMs = 2 * 60_000;
+        const taken = new Set(occupied.all(acc.id, new Date(nowMs).toISOString()).map((r) => Math.floor(new Date(r.scheduled_at).getTime() / 60000)));
+        let scheduled = 0;
+        let slotIndex = 0;
+        for (let d = 0; d < days; d++) {
+          for (let mi = firstMin; mi <= lastMin; mi += step) {
+            const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + d, Math.floor(mi / 60), mi % 60) + tz * 60000;
+            if (ms < nowMs) continue;
+            const minutes = Array.from({ length: copies }, (_, copy) => Math.floor((ms + copy * gapMs) / 60000));
+            if (minutes.some((minute) => taken.has(minute))) continue;
+            const v = vids[slotIndex % vids.length];
+            let caption = '';
+            if (kind === 'REELS') {
+              if (b.captionMode === 'bank') caption = pick();
+              else if (b.captionMode === 'none') caption = '';
+              else caption = v.caption || '';
+              if (footer) caption = [caption, footer].filter(Boolean).join('\\n\\n');
+            }
+            for (let copy = 0; copy < copies; copy++) {
+              const scheduledAt = new Date(ms + copy * gapMs).toISOString();
+              items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt });
+              taken.add(minutes[copy]);
+              scheduled++;
+            }
+            slotIndex++;
+          }
+        }
+        summary.push({ account: acc.username, scheduled });
+        continue;
+      }
       // Horários definidos um a um no painel (campo "Horário de cada Reel")
       if (!entry.repeat && Array.isArray(entry.times) && entry.times.length === vids.length) {
         const copies = entry.sameTimeRepeat ? Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3))) : 1;
