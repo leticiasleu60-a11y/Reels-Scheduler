@@ -3,7 +3,17 @@ import { cfg } from './config.js';
 const BASE = `${cfg.graphBase}/${cfg.graphVersion}`;
 const REDIRECT_URI = `${cfg.publicBaseUrl}/auth/meta/callback`;
 
+// Contador de chamadas na última hora (janela deslizante) para respeitar o limite do app.
+const callLog = [];
+function trimLog() {
+  const cut = Date.now() - 3600_000;
+  while (callLog.length && callLog[0] < cut) callLog.shift();
+}
+export function callsInLastHour() { trimLog(); return callLog.length; }
+export function hasBudget(n) { return callsInLastHour() + n <= cfg.metaCallsPerHour; }
+
 async function graph(method, pathname, params = {}, token) {
+  callLog.push(Date.now());
   const url = new URL(`${BASE}/${pathname}`);
   const body = new URLSearchParams(params);
   if (token) body.set('access_token', token);
@@ -58,6 +68,7 @@ export const containerStatus = (acc, id) =>
 
 export async function waitReady(acc, containerId) {
   const started = Date.now();
+  let polls = 0;
   for (;;) {
     const s = await containerStatus(acc, containerId);
     if (s.status_code === 'FINISHED' || s.status_code === 'PUBLISHED') return;
@@ -67,7 +78,9 @@ export async function waitReady(acc, containerId) {
     if (Date.now() - started > cfg.containerTimeoutMs) {
       throw new Error('Tempo esgotado esperando o processamento do vídeo');
     }
-    await new Promise((r) => setTimeout(r, cfg.containerPollMs));
+    // espera crescente (poucas consultas por vídeo): 5s, 8s, 11s... até 20s
+    polls += 1;
+    await new Promise((r) => setTimeout(r, Math.min(20000, cfg.containerPollMs + (polls - 1) * 3000)));
   }
 }
 
