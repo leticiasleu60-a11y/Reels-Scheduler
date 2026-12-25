@@ -10,15 +10,11 @@ const dueStmt = db.prepare(`
   JOIN accounts a ON a.id = p.account_id
   WHERE p.status = 'scheduled' AND p.scheduled_at <= ?
   ORDER BY p.scheduled_at ASC, p.id ASC
-  LIMIT 1000
+  LIMIT 300
 `);
 const invalidateAccount = db.prepare(`UPDATE accounts SET status = 'invalid' WHERE id = ?`);
 
 let busy = false;
-// Processa uma publicação por vez e aplica uma pausa global entre publicações.
-const PUBLISH_GAP_MS = 20_000;
-let nextPublishAt = 0;
-const RATE_LIMIT_COOLDOWN_MS = 60 * 60_000;
 const plusMinutes = (min) => new Date(Date.now() + min * 60_000).toISOString();
 
 function fatal(message) {
@@ -45,6 +41,20 @@ async function tunnelReachable() {
   return ok;
 }
 
+// Cache da cota diária por conta (evita 1 chamada extra por Reel)
+const quotaCache = new Map();
+async function quotaCached(acc, key) {
+  const c = quotaCache.get(key);
+  if (c && Date.now() - c.at < cfg.quotaCacheMin * 60_000) return c.q;
+  const q = await meta.quota(acc);
+  quotaCache.set(key, { at: Date.now(), q: q ? { ...q } : null });
+  return q;
+}
+
+// Pausa global quando a Meta responde que o app passou do limite de chamadas
+let pausedUntil = 0;
+const RATE_CODES = new Set([4, 17, 32, 613]);
+
 async function publishOne(post) {
   if (!(await tunnelReachable())) {
     updatePost(post.id, { scheduled_at: plusMinutes(1), error: 'Aguardando o endereço público (túnel) ficar acessível...' });
@@ -61,7 +71,7 @@ async function publishOne(post) {
 
     const acc = { igUserId: post.ig_user_id, token: decrypt(post.token_enc) };
 
-    const q = await meta.quota(acc);
+    const q = await quotaCached(acc, post.account_id);
     if (q && q.usage >= q.total) {
       updatePost(post.id, {
         status: 'scheduled',
@@ -101,47 +111,76 @@ async function publishOne(post) {
     const link = await meta.permalink(acc, mediaId);
 
     updatePost(post.id, { status: 'published', media_id: mediaId, permalink: link, error: null });
+    const qc = quotaCache.get(post.account_id);
+    if (qc?.q) qc.q.usage += 1;
     console.log(`[worker] #${post.id} publicado (${mediaId})`);
   } catch (err) {
+    if (RATE_CODES.has(err.code)) {
+      // Limite da Meta para o app: não é culpa do Reel. Espera, sem gastar tentativa.
+      pausedUntil = Date.now() + 15 * 60_000;
+      updatePost(post.id, {
+        status: 'scheduled',
+        attempts: post.attempts,
+        scheduled_at: plusMinutes(15),
+        error: `Limite de chamadas da Meta atingido; aguardando 15 min (${err.message})`,
+      });
+      console.error(`[worker] #${post.id} limite da Meta (code ${err.code}); pausa de 15 min, sem gastar tentativa.`);
+      return;
+    }
     const tokenDead = err.code === 190;
-    const rateLimited = Number(err.code) === 4;
     if (tokenDead) invalidateAccount.run(post.account_id);
 
-    // Code 4 indica limite de solicitações da Meta: não insistir em sequência.
-    if (rateLimited) nextPublishAt = Date.now() + RATE_LIMIT_COOLDOWN_MS;
-    const final = !rateLimited && (err.fatal || tokenDead || attempts >= cfg.maxAttempts);
+    const final = err.fatal || tokenDead || attempts >= cfg.maxAttempts;
     updatePost(post.id, {
       status: final ? 'error' : 'scheduled',
-      attempts: rateLimited ? post.attempts : attempts,
-      scheduled_at: final ? post.scheduled_at : plusMinutes(rateLimited ? 60 : cfg.retryDelayMin),
-      error: tokenDead ? `Token da conta expirou ou foi revogado. Reconecte a conta. (${err.message})`
-        : rateLimited ? `Limite de solicitações da Meta (code 4); fila pausada por 1 hora. (${err.message})`
-        : err.message,
+      scheduled_at: final ? post.scheduled_at : plusMinutes(cfg.retryDelayMin),
+      error: tokenDead ? `Token da conta expirou ou foi revogado. Reconecte a conta. (${err.message})` : err.message,
     });
-    console.error(`[worker] #${post.id} falhou (${rateLimited ? 'pausa de 1h' : `${attempts}/${cfg.maxAttempts}`}): ${err.message}`);
+    console.error(`[worker] #${post.id} falhou (${attempts}/${cfg.maxAttempts}): ${err.message}`);
   }
 }
+
+let lastBudgetLog = 0;
+const running = new Set();
+const inflightAcc = new Set();
+const inflightPost = new Set();
 
 export async function runNow() {
   if (busy) return;
   busy = true;
   try {
     for (;;) {
-      // Uma limitação explícita da Meta pausa a fila inteira pelo período definido abaixo.
-      if (Date.now() < nextPublishAt) break;
+      if (Date.now() < pausedUntil) break;
+      if (running.size >= cfg.publishConcurrency) { await Promise.race(running); continue; }
 
-      const due = dueStmt.all(new Date().toISOString());
-      if (!due.length) break;
-
-      // Processa somente uma publicação por vez. A ordenação mantém a fila por
-      // horário agendado; a pausa global reduz picos de chamadas à API da Meta.
-      const post = due[0];
-      await publishOne(post);
-
-      // Code 4 já define uma pausa de 1 hora em publishOne. Caso contrário,
-      // aguarda 20 segundos antes de iniciar a próxima publicação, inclusive de outra conta.
-      if (nextPublishAt <= Date.now()) nextPublishAt = Date.now() + PUBLISH_GAP_MS;
+      // próximo Reel vencido cuja conta não está publicando agora (uma por vez em cada conta)
+      const due = dueStmt
+        .all(new Date().toISOString())
+        .find((p) => !inflightAcc.has(p.account_id) && !inflightPost.has(p.id));
+      if (!due) {
+        if (running.size) { await Promise.race(running); continue; }
+        break;
+      }
+      if (!meta.hasBudget(8)) {
+        if (Date.now() - lastBudgetLog > 300_000) {
+          lastBudgetLog = Date.now();
+          console.log(`[worker] aguardando orçamento de chamadas da Meta (${meta.callsInLastHour()}/${cfg.metaCallsPerHour} na última hora); os Reels saem conforme o orçamento libera.`);
+        }
+        if (running.size) { await Promise.race(running); continue; }
+        break;
+      }
+      inflightAcc.add(due.account_id);
+      inflightPost.add(due.id);
+      const task = publishOne(due)
+        .catch((e) => console.error(`[worker] erro inesperado no #${due.id}: ${e.message}`))
+        .finally(() => {
+          inflightAcc.delete(due.account_id);
+          inflightPost.delete(due.id);
+          running.delete(task);
+        });
+      running.add(task);
     }
+    await Promise.allSettled([...running]);
   } finally {
     busy = false;
   }
