@@ -1195,6 +1195,7 @@ async function pgSchedules(el) {
       <section class="card">
         <div class="toolbar">
           <h2>Agendamentos</h2><span class="grow"></span>
+          <button class="btn danger sm" id="deleteAllScheduled">Apagar todos os pendentes</button>
           <div class="seg" id="filterSeg">
             <button data-f="all">Todos</button><button data-f="pending">Pendentes</button>
             <button data-f="published">Publicados</button><button data-f="failed">Falhos</button>
@@ -1265,6 +1266,15 @@ async function pgSchedules(el) {
     const all = $('#selAll', el);
     if (all) all.checked = ids.size > 0 && sel.size === ids.size;
   }
+
+  $('#deleteAllScheduled', el).onclick = () => guard(async () => {
+    const ok = confirm('Apagar TODOS os agendamentos pendentes de Reels e Stories? Publicações já realizadas e itens que estão sendo publicados não serão apagados. Esta ação não remove vídeos nem contas.');
+    if (!ok) return;
+    const r = await api('DELETE', '/api/posts/scheduled');
+    sel.clear();
+    toast(`${r.deleted} agendamento(s) pendente(s) apagado(s).`);
+    await loadList();
+  });
 
   $('#list', el).addEventListener('change', (e) => {
     if (e.target.id === 'selAll') {
