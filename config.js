@@ -35,4 +35,9 @@ export const cfg = {
   tickMs: Number(process.env.TICK_MS || 20000),
   containerTimeoutMs: 15 * 60 * 1000,
   containerPollMs: Number(process.env.CONTAINER_POLL_MS || 5000),
+  // Orçamento próprio de chamadas à Graph API por hora (a Meta limita o app inteiro; ao estourar, devolve code 4).
+  metaCallsPerHour: Number(process.env.META_CALLS_PER_HOUR || 150),
+  quotaCacheMin: Number(process.env.QUOTA_CACHE_MIN || 30),
+  // Quantas contas publicam ao mesmo tempo (cada conta publica uma por vez).
+  publishConcurrency: Number(process.env.PUBLISH_CONCURRENCY || 3),
 };
