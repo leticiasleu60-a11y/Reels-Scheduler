@@ -829,7 +829,13 @@ async function pgQuick(el) {
     box.hidden = false;
     if ($('.rep', card).checked || $('.repeat-all-together', card).checked) {
       const together = $('.repeat-all-together', card).checked;
-      box.innerHTML = '<strong>Horários automáticos</strong><p class="muted small">' + (together ? 'Todos os Reels selecionados serão publicados juntos em cada horário, repetindo a cada intervalo até o último horário.' : 'Um Reel por horário; a lista selecionada será repetida na ordem durante o período.') + '</p>';
+      const groupedCycle = $('.rep', card).checked && $('.same-time-rep', card).checked;
+      const description = together
+        ? 'Todos os Reels selecionados serão publicados juntos em cada horário.'
+        : groupedCycle
+          ? 'Um Reel por horário, seguindo a ordem da seleção. Cada Reel será publicado 3 vezes, com intervalo de 2 minutos entre as publicações; no próximo horário passa para o Reel seguinte e depois recomeça a lista.'
+          : 'Um Reel por horário; a lista selecionada será repetida na ordem durante o período.';
+      box.innerHTML = '<strong>Horários automáticos</strong><p class="muted small">' + description + '</p>';
       return;
     }
     const plan = planFor(card);
@@ -1021,11 +1027,10 @@ async function pgQuick(el) {
     const [fh, fm] = ($('#qFirst', el).value || '07:00').split(':').map(Number);
     const [lh, lm] = ($('#qLast', el).value || '21:00').split(':').map(Number);
     const total = entries.reduce((n, x) => {
-      if (x.repeatAllTogether) {
-        const step = Math.max(5, Math.round((Number(x.everyH) > 0 ? Number(x.everyH) : 1) * 60));
-        const slots = Math.floor((lh * 60 + lm - (fh * 60 + fm)) / step) + 1;
-        return n + x.videoIds.length * Math.max(0, slots) * days * x.repeatCount;
-      }
+      const step = Math.max(5, Math.round((Number(x.everyH) > 0 ? Number(x.everyH) : 1) * 60));
+      const slots = Math.max(0, Math.floor((lh * 60 + lm - (fh * 60 + fm)) / step) + 1) * days;
+      if (x.repeatAllTogether) return n + x.videoIds.length * slots * x.repeatCount;
+      if (x.repeat && x.sameTimeRepeat) return n + slots * x.repeatCount;
       return n + x.videoIds.length * (x.sameTimeRepeat ? x.repeatCount : 1);
     }, 0);
     if (!confirm(`Agendar ${total} publicação(ões) em ${entries.length} conta(s)?`)) return;
