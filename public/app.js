@@ -753,7 +753,7 @@ async function pgQuick(el) {
         <a class="uname" href="https://www.instagram.com/${esc(a.username)}/" target="_blank" rel="noopener">@${esc(a.username || a.ig_user_id)}</a>
         <div class="muted small cnt">0 Reel(s) escolhido(s)</div>
         <label class="chk"><input type="checkbox" class="same-time-rep" checked> Repetir cada Reel no mesmo horário</label>
-        <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="2" max="10" step="1" value="3"></label>
+        <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="1" max="10" step="1" value="1"></label>
         <label class="chk"><input type="checkbox" class="rep" checked> Repetir ao longo do período (um Reel por horário)</label>
         <label class="chk"><input type="checkbox" class="repeat-all-together"> Repetir a quantidade de publicações em cada horário</label>
         <label class="chk">A cada <input type="number" class="ev" min="0.1" step="0.5" value="1"> h</label>
@@ -833,7 +833,7 @@ async function pgQuick(el) {
       const description = together
         ? 'Todos os Reels selecionados serão publicados juntos em cada horário.'
         : groupedCycle
-          ? `Um Reel por horário, seguindo a ordem da seleção. Cada Reel será publicado ${Math.max(2, Math.min(10, Number($('.rep-count', card).value) || 3))} vezes, com intervalo de 2 minutos entre as publicações; no próximo horário passa para o Reel seguinte e depois recomeça a lista.`
+          ? `Um Reel por horário, seguindo a ordem da seleção. Cada Reel será publicado ${Math.max(1, Math.min(10, Number($('.rep-count', card).value) || 1))} vezes, com intervalo de 2 minutos entre as publicações; no próximo horário passa para o Reel seguinte e depois recomeça a lista.`
           : 'Um Reel por horário; a lista selecionada será repetida na ordem durante o período.';
       box.innerHTML = '<strong>Horários automáticos</strong><p class="muted small">' + description + '</p>';
       return;
@@ -1009,7 +1009,7 @@ async function pgQuick(el) {
       const repeat = $('.rep', c).checked;
       const sameTimeRepeat = $('.same-time-rep', c).checked;
       if (repeatAllTogether && repeat) return toast(`@${c.dataset.name}: escolha apenas um tipo de repetição.`, true);
-      const repeatCount = Math.max(2, Math.min(10, Number($('.rep-count', c).value) || 3));
+      const repeatCount = Math.max(1, Math.min(10, Number($('.rep-count', c).value) || 1));
       const entry = { accountId: accId, videoIds, repeat, repeatAllTogether, everyH: Number($('.ev', c).value) || 1, sameTimeRepeat, repeatCount };
       if (!repeat && !repeatAllTogether) {
         const plan = planFor(c);
