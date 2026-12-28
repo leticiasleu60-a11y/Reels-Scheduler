@@ -1195,6 +1195,7 @@ async function pgSchedules(el) {
       <section class="card">
         <div class="toolbar">
           <h2>Agendamentos</h2><span class="grow"></span>
+          <button class="btn ghost sm" id="deleteByAccount">Apagar por perfil @</button>
           <button class="btn danger sm" id="deleteAllScheduled">Apagar todos os pendentes</button>
           <div class="seg" id="filterSeg">
             <button data-f="all">Todos</button><button data-f="pending">Pendentes</button>
@@ -1274,6 +1275,69 @@ async function pgSchedules(el) {
     sel.clear();
     toast(`${r.deleted} agendamento(s) pendente(s) apagado(s).`);
     await loadList();
+  });
+
+  // Exclusão seletiva: lista somente posts ainda pendentes de uma conta escolhida.
+  $('#deleteByAccount', el).onclick = () => guard(async () => {
+    const m = openModal(`
+      <h2>Apagar agendamentos por perfil</h2>
+      <p class="muted">Escolha uma conta para ver somente os posts pendentes dela.</p>
+      <label>Perfil do Instagram
+        <select id="deleteAccount">
+          <option value="">Selecione um perfil...</option>
+          ${accounts.map((a) => `<option value="${a.id}">@${esc(a.username || a.ig_user_id)}</option>`).join('')}
+        </select>
+      </label>
+      <div id="accountPosts" class="stack" style="margin-top:12px">
+        <p class="muted">Selecione um perfil.</p>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button type="button" class="btn ghost" id="closeDeleteAccount">Fechar</button>
+        <button type="button" class="btn danger" id="confirmDeleteAccount" disabled>Apagar selecionados</button>
+      </div>`);
+    const select = $('#deleteAccount', m);
+    const list = $('#accountPosts', m);
+    const del = $('#confirmDeleteAccount', m);
+    $('#closeDeleteAccount', m).onclick = closeModal;
+    let pendingRows = [];
+    function paintAccountPosts() {
+      const accountId = Number(select.value);
+      const chosen = pendingRows.filter((p) => p.account_id === accountId);
+      list.innerHTML = chosen.length
+        ? `<div class="row"><label><input type="checkbox" id="accountSelectAll"> Selecionar todos (${chosen.length})</label></div>
+           <div class="pick">${chosen.map((p) => `
+             <label><input type="checkbox" class="accountPostSel" value="${p.id}">
+               <span><b>${esc(p.video_name)}</b><small>@${esc(p.username || '')} · ${fmt(p.scheduled_at)} · ${p.kind === 'STORIES' ? 'Story' : 'Reel'}</small></span>
+             </label>`).join('')}</div>`
+        : '<p class="muted">Esse perfil não tem publicações pendentes.</p>';
+      del.disabled = !chosen.length;
+      const all = $('#accountSelectAll', list);
+      if (all) all.onchange = () => {
+        $('.accountPostSel', list).forEach((box) => { box.checked = all.checked; });
+        syncDeleteButton();
+      };
+      $('.accountPostSel', list).forEach((box) => { box.onchange = syncDeleteButton; });
+      syncDeleteButton();
+    }
+    function syncDeleteButton() {
+      const n = $('.accountPostSel:checked', list).length;
+      del.disabled = n === 0;
+      del.textContent = n ? `Apagar selecionados (${n})` : 'Apagar selecionados';
+    }
+    select.onchange = () => paintAccountPosts();
+    pendingRows = (await api('GET', '/api/posts')).filter((p) => p.status === 'scheduled');
+    if (select.value) paintAccountPosts();
+    del.onclick = () => guard(async () => {
+      const ids = $('.accountPostSel:checked', list).map((box) => Number(box.value));
+      if (!ids.length) return;
+      const profile = select.selectedOptions[0]?.textContent || 'este perfil';
+      if (!confirm(`Apagar ${ids.length} agendamento(s) pendente(s) de ${profile}? Essa ação não apaga vídeos nem publicações já realizadas.`)) return;
+      const result = await api('POST', '/api/posts/batch', { ids, action: 'delete' });
+      toast(`${result.done} agendamento(s) apagado(s).${result.skipped ? ` ${result.skipped} ignorado(s).` : ''}`);
+      pendingRows = pendingRows.filter((p) => !ids.includes(p.id));
+      paintAccountPosts();
+      await loadList();
+    });
   });
 
   $('#list', el).addEventListener('change', (e) => {
