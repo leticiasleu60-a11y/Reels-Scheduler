@@ -1313,14 +1313,14 @@ async function pgSchedules(el) {
       del.disabled = !chosen.length;
       const all = $('#accountSelectAll', list);
       if (all) all.onchange = () => {
-        $('.accountPostSel', list).forEach((box) => { box.checked = all.checked; });
+        $$('.accountPostSel', list).forEach((box) => { box.checked = all.checked; });
         syncDeleteButton();
       };
-      $('.accountPostSel', list).forEach((box) => { box.onchange = syncDeleteButton; });
+      $$('.accountPostSel', list).forEach((box) => { box.onchange = syncDeleteButton; });
       syncDeleteButton();
     }
     function syncDeleteButton() {
-      const n = $('.accountPostSel:checked', list).length;
+      const n = $$('.accountPostSel:checked', list).length;
       del.disabled = n === 0;
       del.textContent = n ? `Apagar selecionados (${n})` : 'Apagar selecionados';
     }
@@ -1328,7 +1328,7 @@ async function pgSchedules(el) {
     pendingRows = (await api('GET', '/api/posts')).filter((p) => p.status === 'scheduled');
     if (select.value) paintAccountPosts();
     del.onclick = () => guard(async () => {
-      const ids = $('.accountPostSel:checked', list).map((box) => Number(box.value));
+      const ids = $$('.accountPostSel:checked', list).map((box) => Number(box.value));
       if (!ids.length) return;
       const profile = select.selectedOptions[0]?.textContent || 'este perfil';
       if (!confirm(`Apagar ${ids.length} agendamento(s) pendente(s) de ${profile}? Essa ação não apaga vídeos nem publicações já realizadas.`)) return;
