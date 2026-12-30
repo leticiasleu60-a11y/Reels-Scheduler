@@ -870,7 +870,7 @@ app.post('/api/quick', (req, res) => {
                 else caption = v.caption || '';
                 if (footer) caption = [caption, footer].filter(Boolean).join('\n\n');
               }
-              const copies = Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3)));
+              const copies = Math.max(1, Math.min(10, Math.floor(Number(entry.repeatCount) || 1)));
               for (let copy = 0; copy < copies; copy++) {
                 items.push({ videoId: v.id, accountId: acc.id, kind, caption, shareToFeed: true, scheduledAt: when });
                 scheduled++;
@@ -885,7 +885,7 @@ app.post('/api/quick', (req, res) => {
       // repetindo-o no mesmo horário com 2 minutos entre cada publicação.
       if (entry.repeat && entry.sameTimeRepeat) {
         const step = Math.max(5, Math.round((Number(entry.everyH) > 0 ? Number(entry.everyH) : 1) * 60));
-        const copies = Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3)));
+        const copies = Math.max(1, Math.min(10, Math.floor(Number(entry.repeatCount) || 1)));
         const offsetsMin = [0, 2, 5];
         const taken = new Set(occupied.all(acc.id, new Date(nowMs).toISOString()).map((r) => Math.floor(new Date(r.scheduled_at).getTime() / 60000)));
         let scheduled = 0;
@@ -918,7 +918,7 @@ app.post('/api/quick', (req, res) => {
       }
       // Horários definidos um a um no painel (campo "Horário de cada Reel")
       if (!entry.repeat && Array.isArray(entry.times) && entry.times.length === vids.length) {
-        const copies = entry.sameTimeRepeat ? Math.max(2, Math.min(10, Math.floor(Number(entry.repeatCount) || 3))) : 1;
+        const copies = entry.sameTimeRepeat ? Math.max(1, Math.min(10, Math.floor(Number(entry.repeatCount) || 1))) : 1;
         vids.forEach((v, i) => {
           const when = new Date(entry.times[i]);
           if (Number.isNaN(when.getTime())) throw new Error(`Horário inválido em @${acc.username}, Reel ${i + 1}.`);
