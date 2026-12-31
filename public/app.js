@@ -861,7 +861,13 @@ async function pgQuick(el) {
       const key = `${accId}:${row.dataset.v}`;
       if (!d && !t) manual.delete(key); else manual.set(key, { d, t });
       refreshTimes(card);
-    } else if (e.target.classList.contains('rep') || e.target.classList.contains('repeat-all-together') || e.target.classList.contains('ev') || e.target.classList.contains('same-time-rep') || e.target.classList.contains('rep-count')) refreshTimes(card);
+    } else if (e.target.classList.contains('ev')) {
+      // Alterar o intervalo recalcula todos os horários automáticos desta conta.
+      // Remove horários manuais antigos para que a nova frequência seja aplicada
+      // também às publicações que já apareciam na prévia.
+      getSel(accId).forEach((id) => manual.delete(`${accId}:${id}`));
+      refreshTimes(card);
+    } else if (e.target.classList.contains('rep') || e.target.classList.contains('repeat-all-together') || e.target.classList.contains('same-time-rep') || e.target.classList.contains('rep-count')) refreshTimes(card);
   });
   $('#accList', el).addEventListener('click', (e) => {
     if (!e.target.classList.contains('tauto')) return;
