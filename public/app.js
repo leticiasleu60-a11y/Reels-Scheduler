@@ -756,7 +756,7 @@ async function pgQuick(el) {
         <label class="chk">Quantidade de publicações <input type="number" class="rep-count" min="1" max="10" step="1" value="1"></label>
         <label class="chk"><input type="checkbox" class="rep"> Permitir repetir Reel ao longo do período</label>
         <label class="chk"><input type="checkbox" class="repeat-all-together"> Repetir a quantidade de publicações em cada horário</label>
-        <label class="chk">A cada <input type="number" class="ev" min="0.1" step="0.5" value="1"> h</label>
+        <label class="chk">A cada <input type="number" class="ev" min="0.1" step="0.5" value="3"> h</label>
         <button class="btn ghost sm clr">Limpar escolha</button>
       </div>
       <div class="gridbox" data-key="${a.id}"></div>
